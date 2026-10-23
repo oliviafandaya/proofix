@@ -15,8 +15,14 @@ export const CONFIG = {
   // Where "Report suspicious product" emails go.
   reportEmail: "reports@proofix.app",
 
-  // Optional: paste a Firebase web config here to enable cloud accounts,
-  // Google sign-in and password reset emails. Leave null for on-device accounts.
-  firebase: null,
-  // firebase: { apiKey: "...", authDomain: "...", projectId: "...", appId: "..." },
+  // Firebase web config: enables cloud accounts, Google sign-in and password reset emails.
+  // Set to null to fall back to on-device accounts. These values are public by design.
+  firebase: {
+    apiKey: "AIzaSyCH4ZPHR7FEYwHLAWrjx3h0DZABVwd1-NE",
+    authDomain: "proofix-9d4d1.firebaseapp.com",
+    projectId: "proofix-9d4d1",
+    storageBucket: "proofix-9d4d1.firebasestorage.app",
+    messagingSenderId: "138737428734",
+    appId: "1:138737428734:web:5660ca444d0dad20545daf",
+  },
 };
