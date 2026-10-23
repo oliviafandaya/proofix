@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROOFIX Code Issuer</title>
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+  body { font-family: Inter, Arial, sans-serif; background: #e6e6e6; color: #111; margin: 0; padding: 24px 16px 48px; }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 6px; } p { font-size: 14px; line-height: 1.5; color: #444; }
+  form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; background: #fff; padding: 16px; border-radius: 12px; }
+  label { font-size: 11px; text-transform: uppercase; letter-spacing: .4px; display: grid; gap: 6px; }
+  input, textarea { font: inherit; font-size: 14px; padding: 10px; border: 1px solid #bbb; border-radius: 8px; text-transform: none; }
+  textarea { min-height: 90px; font-family: monospace; font-size: 12px; }
+  .wide { grid-column: 1 / -1; }
+  button { font: inherit; font-weight: 700; background: #1f1f1f; color: #fff; border: 0; border-radius: 10px; height: 46px; cursor: pointer; }
+  #out { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-top: 18px; }
+  .code { background: #fff; border-radius: 10px; padding: 10px; text-align: center; font-size: 11px; }
+  .code svg { width: 100%; height: auto; }
+  .err { color: #e5322d; font-size: 13px; }
+  .warn { background: #fbeccc; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
+</style>
+</head>
+<body><main>
+<h1>Issue signed PROOFIX codes</h1>
+<p>For brand partners. Each code is digitally signed with your private key. The PROOFIX app checks the signature with your public key (in <code>js/config.js</code>), so a forger can copy a code but can't create a new valid one.</p>
+<p class="warn">Your private key never leaves this page: signing happens in your browser. Keep the key file secret and offline. Anyone holding it can make "authentic" codes.</p>
+<form id="f">
+  <label class="wide">Private key (JWK JSON)<textarea id="key" required placeholder='{"kty":"EC","crv":"P-256","d":"...","x":"...","y":"...","kid":"..."}'></textarea></label>
+  <label>Brand<input id="n" required value="Botanical Glow"></label>
+  <label>Product<input id="p" required value="Niacinamide 10% + Zinc 1% Serum"></label>
+  <label>Barcode (GTIN)<input id="g" required value="4785632104604" inputmode="numeric"></label>
+  <label>Batch code<input id="b" required value="A25112-SV"></label>
+  <label>Expiry (YYYY-MM)<input id="e" required value="2029-03" pattern="\d{4}-\d{2}"></label>
+  <label>Region<input id="r" value="North America"></label>
+  <label>Serial prefix<input id="sp" value="SV-"></label>
+  <label>First serial #<input id="s0" type="number" value="1000" min="0"></label>
+  <label>How many codes<input id="count" type="number" value="6" min="1" max="500"></label>
+  <button class="wide">Generate codes</button>
+  <p class="err wide" id="err"></p>
+</form>
+<div id="out"></div>
+<script type="module">
+const b64u = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const val = (id) => document.getElementById(id).value.trim();
+document.getElementById("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = document.getElementById("err"), out = document.getElementById("out");
+  err.textContent = ""; out.innerHTML = "";
+  let jwk, key;
+  try {
+    jwk = JSON.parse(val("key"));
+    key = await crypto.subtle.importKey("jwk", { kty: jwk.kty, crv: jwk.crv, d: jwk.d, x: jwk.x, y: jwk.y }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  } catch { err.textContent = "That isn't a valid P-256 private key (JWK)."; return; }
+  const count = Math.min(500, +val("count") || 1), s0 = +val("s0") || 0;
+  for (let i = 0; i < count; i++) {
+    const serial = val("sp") + String(s0 + i).padStart(6, "0");
+    const payload = b64u(new TextEncoder().encode(JSON.stringify({ g: val("g"), n: val("n"), p: val("p"), b: val("b"), s: serial, e: val("e"), r: val("r"), k: jwk.kid })));
+    const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(payload));
+    const code = `PFX1.${payload}.${b64u(sig)}`;
+    const q = qrcode(0, "M"); q.addData(code); q.make();
+    out.insertAdjacentHTML("beforeend", `<div class="code">${q.createSvgTag({ cellSize: 3, margin: 2, scalable: true })}<div>${serial}</div></div>`);
+  }
+});
+</script>
+</main></body></html>

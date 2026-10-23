@@ -1,0 +1,50 @@
+{
+  "_note": "DEMO DATA. Replace with products registered by partner brands. Every barcode here is fictional.",
+  "updated": "2026-10-23",
+  "products": [
+    {
+      "gtin": "4785632104604",
+      "brand": "Botanical Glow",
+      "product": "Niacinamide 10% + Zinc 1% Serum",
+      "region": "North America",
+      "image": "serum",
+      "batches": [
+        { "code": "A24980-SV", "expiry": "2028-10" },
+        { "code": "A25112-SV", "expiry": "2029-03" }
+      ]
+    },
+    {
+      "gtin": "4785632104710",
+      "brand": "Hydra Calm",
+      "product": "Hydrating Facial Cleanser",
+      "region": "Asia Pacific",
+      "image": "cleanser",
+      "batches": [
+        { "code": "HC-3317", "expiry": "2027-06" },
+        { "code": "HC-3402", "expiry": "2027-11" }
+      ]
+    },
+    {
+      "gtin": "4785632104826",
+      "brand": "Lumi Derm",
+      "product": "Brightening Body Cream",
+      "region": "Europe",
+      "image": "jar",
+      "batches": [
+        { "code": "LD-0921", "expiry": "2027-02" },
+        { "code": "LD-1007", "expiry": "2024-01" }
+      ],
+      "flaggedBatches": [
+        { "code": "LD-0999X", "reason": "Counterfeit batch reported by Lumi Derm in July 2026. Not produced by the manufacturer." }
+      ]
+    }
+  ],
+  "flaggedGtins": [
+    {
+      "gtin": "4785632104932",
+      "brand": "Topi Care",
+      "product": "Body Lotion",
+      "reason": "This barcode is circulating on counterfeit lotions. The genuine product was discontinued in 2023."
+    }
+  ]
+}

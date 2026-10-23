@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROOFIX Test Codes</title>
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+  body { font-family: Inter, Arial, sans-serif; background: #e6e6e6; color: #111; margin: 0; padding: 24px 16px 48px; }
+  main { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 6px; } p { line-height: 1.5; font-size: 14px; color: #444; max-width: 680px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-top: 20px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; text-align: center; }
+  .card svg, .card img { max-width: 100%; height: auto; }
+  .card h3 { margin: 10px 0 2px; font-size: 15px; } .card small { color: #666; font-size: 12px; display: block; }
+  .exp { display: inline-block; margin-top: 8px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; }
+  .a { background: #d7f5e2; color: #138a43; } .c { background: #fbd8d7; color: #c81f1a; } .u { background: #fbeccc; color: #9a6400; }
+  code { background: #f1f1f1; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+</style>
+</head>
+<body><main>
+<h1>PROOFIX test codes</h1>
+<p>Open this page on a laptop or second phone and scan the codes with PROOFIX. Each one triggers a different result. These are fictional demo products from <code>data/registry.json</code>; real barcodes from your own products work too and are looked up in Open Beauty Facts.</p>
+<div class="grid" id="grid"></div>
+</main>
+<script>
+const signed = ["PFX1.eyJnIjoiNDc4NTYzMjEwNDYwNCIsIm4iOiJCb3RhbmljYWwgR2xvdyIsInAiOiJOaWFjaW5hbWlkZSAxMCUgKyBaaW5jIDElIFNlcnVtIiwiYiI6IkEyNDk4MC1TViIsInMiOiJTVi0wMDAxODQiLCJlIjoiMjAyOC0xMCIsInIiOiJOb3J0aCBBbWVyaWNhIiwiayI6InByb29maXgtZGVtby0yMDI2In0.Ob9kekt_Q9EZB8PClSbWGBjNb9r4i5mnFtP_gmHRn3Lf9SPLrq3ZMRoA6RbUgDhuYjX03HhztkEwzS_rtMtZHA","PFX1.eyJnIjoiNDc4NTYzMjEwNDcxMCIsIm4iOiJIeWRyYSBDYWxtIiwicCI6Ikh5ZHJhdGluZyBGYWNpYWwgQ2xlYW5zZXIiLCJiIjoiSEMtMzMxNyIsInMiOiJIQy0wMDQ1MjEiLCJlIjoiMjAyNy0wNiIsInIiOiJBc2lhIFBhY2lmaWMiLCJrIjoicHJvb2ZpeC1kZW1vLTIwMjYifQ._SCn5YfdLPwZaa-_ABIOO1nirENa96gj9QsQ_IS2RqNm8Y8o0Rd-lcNRXXeJn0uEQT7T9qJ-3c-rvjr3hkE91g","PFX1.eyJnIjoiNDc4NTYzMjEwNDYwNCIsIm4iOiJCb3RhbmljYWwgR2xvdyIsInAiOiJOaWFjaW5hbWlkZSAxMCUgKyBaaW5jIDElIFNlcnVtIiwiYiI6IkEyNDk4MC1TViIsInMiOiJTVi05OTk5OTkiLCJlIjoiMjAyOC0xMCIsInIiOiJOb3J0aCBBbWVyaWNhIiwiayI6InByb29maXgtZGVtby0yMDI2In0.nUmVOtnVu2RyghSLhwglW2wfCC9kWpGGVObStvGZsBtIH4f-tEQnJKtei6CPntH-kW6gBiNDR9YPd9o-JmRXYw"];
+const items = [
+  { t: "qr", v: signed[0], h: "Signed QR: Botanical Glow serum", s: "Brand-signed PROOFIX code", e: ["a", "Authentic"] },
+  { t: "qr", v: signed[1], h: "Signed QR: Hydra Calm cleanser", s: "Brand-signed PROOFIX code", e: ["a", "Authentic"] },
+  { t: "qr", v: signed[2], h: "Forged QR", s: "Looks real, but signed with the wrong key", e: ["c", "Counterfeit"] },
+  { t: "bar", v: "4785632104604", h: "Botanical Glow serum barcode", s: "Then enter batch A24980-SV → authentic, or anything else → counterfeit", e: ["a", "Asks for batch"] },
+  { t: "bar", v: "4785632104826", h: "Lumi Derm body cream barcode", s: "Batch LD-0999X → reported fake batch. LD-1007 → genuine but expired", e: ["c", "Asks for batch"] },
+  { t: "bar", v: "4785632104932", h: "Topi Care lotion barcode", s: "On the counterfeit watch-list", e: ["c", "Counterfeit"] },
+  { t: "bar", f: "CODE128", v: "4785632104827", h: "Broken barcode", s: "Invalid check digit", e: ["c", "Counterfeit"] },
+  { t: "bar", v: "3337875597180", h: "Real product, not registered", s: "Found in Open Beauty Facts", e: ["u", "Not verified"] },
+];
+const grid = document.getElementById("grid");
+for (const it of items) {
+  const card = document.createElement("div"); card.className = "card";
+  if (it.t === "bar") {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    card.appendChild(svg);
+    JsBarcode(svg, it.v, { format: it.f || "EAN13", width: it.f ? 1.6 : 2.4, height: 90, margin: 10, flat: true });
+  } else {
+    const q = qrcode(0, "M"); q.addData(it.v); q.make();
+    card.insertAdjacentHTML("beforeend", q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }));
+    card.lastElementChild.style.width = "220px";
+  }
+  card.insertAdjacentHTML("beforeend", `<h3>${it.h}</h3><small>${it.s}</small><span class="exp ${it.e[0]}">${it.e[1]}</span>`);
+  grid.appendChild(card);
+}
+</script>
+</body></html>
