@@ -120,10 +120,12 @@ h2 { font-size: 20px; font-weight: 700; }
 
 /* onboarding */
 .onb { padding: 0; position: relative; }
-.onb .art { height: 54%; display: grid; place-items: center; overflow: hidden; }
-.onb .art svg { width: 100%; height: 100%; }
+.onb .art { height: 56%; position: relative; overflow: hidden; flex-shrink: 0; background: var(--surface); }
+.onb .art img { width: 100%; height: 100%; object-fit: cover; display: block; animation: fade .35s ease; }
+.onb .art::after { content: ""; position: absolute; inset: auto 0 0 0; height: 30%; background: linear-gradient(transparent, var(--bg)); }
+.onb .logo-sm { background: rgba(255,255,255,.85); border-radius: 10px; padding: 4px; color: #111; }
 .onb .copy { padding: 0 24px 24px; flex: 1; display: flex; flex-direction: column; }
-.onb .logo-sm { position: absolute; top: 28px; left: 22px; z-index: 2; }
+.onb > .logo-sm { position: absolute; top: 24px; left: 18px; z-index: 2; }
 .onb h1 { font-size: 30px; margin: 8px 0 8px; text-transform: uppercase; }
 .onb p { font-size: 14px; line-height: 1.4; max-width: 270px; margin-bottom: 18px; }
 .pager { display: flex; gap: 4px; justify-content: center; margin-top: auto; padding-top: 18px; }
@@ -273,3 +275,13 @@ h2 { font-size: 20px; font-weight: 700; }
 .spinner { width: 42px; height: 42px; border: 3px solid rgba(255,255,255,.25); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; margin: 0 auto 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* v1.1 additions */
+.prod-photo { width: 120px; height: 120px; margin: -6px auto 18px; border-radius: 14px; overflow: hidden; background: #fff; box-shadow: var(--shadow); }
+.prod-photo img, .prod-photo svg { width: 100%; height: 100%; object-fit: contain; display: block; }
+.notice { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px; background: var(--amber-soft); font-size: 12px; line-height: 1.45; margin: 4px 0 10px; }
+.notice svg { width: 18px; height: 18px; color: var(--amber); flex-shrink: 0; margin-top: 1px; }
+.notice .link { white-space: nowrap; font-weight: 600; }
+.grow { flex: 1; min-width: 0; }
+.textarea { height: 110px; padding: 12px 14px; resize: vertical; line-height: 1.4; }
+.spinner.dark { border-color: rgba(127,127,127,.25); border-top-color: var(--ink); }

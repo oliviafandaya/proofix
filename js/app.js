@@ -1,8 +1,7 @@
-import { CONFIG } from "./config.js";
-import { verifyCode } from "./verify.js";
+import { verifyCode, applyCommunity, communityKey } from "./verify.js";
 import { Scanner, scanImageFile, cameraProblem } from "./scanner.js";
-import { auth, history, prefs, reports } from "./store.js";
-import { icon, logo, productArt, onboardingArt } from "./ui.js";
+import { auth, history, prefs, community, ready, onAuthChange } from "./store.js";
+import { icon, logo, productArt } from "./ui.js";
 
 const app = document.getElementById("app");
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -157,14 +156,15 @@ async function forgotPassword() {
 const afterAuth = () => go(prefs.get("onboarded") ? "home" : "onboarding");
 
 const slides = [
-  ["Scan any product", "Verify your skincare authenticity in seconds by scanning any barcode or QR code on the packaging.", "Next"],
-  ["Instant verification", "Our engine cross-references brand records and global product databases to check the code matches the original product.", "Next"],
-  ["Stay protected", "Get alerts for counterfeit batches and report suspicious products to help keep the community safe.", "Get Started"],
+  ["Scan any product", "Verify your skincare authenticity in seconds by scanning any barcode or QR code on the packaging.", "Next", "assets/onboarding-1.jpg", "center 60%"],
+  ["Instant verification", "Our engine cross-references brand records and global product databases to check the code matches the original product.", "Next", "assets/onboarding-2.jpg", "center 30%"],
+  ["Stay protected", "Get alerts for counterfeit batches and report suspicious products to help keep the community safe.", "Get Started", "assets/onboarding-3.jpg", "center 35%"],
 ];
+slides.forEach(([, , , src]) => { new Image().src = src; }); // preload so slides switch instantly
 function onboarding(i = 0) {
-  const [title, body, cta] = slides[i];
+  const [title, body, cta, photo, focus] = slides[i];
   app.innerHTML = `<main class="screen onb">${logo()}
-    <div class="art">${onboardingArt[i]}</div>
+    <div class="art"><img src="${photo}" alt="" style="object-position:${focus}"></div>
     <div class="copy">
       ${i > 0 ? `<button class="icon-btn" id="prev" aria-label="Previous" style="margin-left:-10px">${icon.back}</button>` : `<div style="height:40px"></div>`}
       <h1>${title}</h1><p>${body}</p>
@@ -283,10 +283,22 @@ async function handleCode(raw) {
     const batch = await askBatch(r);
     r = await verifyCode(raw, { batch });
   }
+  r = await withCommunity(r);
   closeSheet();
   const item = history.add({ result: r });
   if (r.status === "counterfeit") notifyCounterfeit(r);
   go("result/" + item.id);
+}
+
+// Add what other users have seen (copied serials, reports). Skipped silently when offline or signed out of the cloud.
+async function withCommunity(r) {
+  const key = communityKey(r);
+  if (!community.available() || !key) return r;
+  const [scanners, reports] = await Promise.all([
+    r.kind === "signed" && r.status === "authentic" ? community.serialScanners(key).catch(() => 0) : 0,
+    community.reportCount(key).catch(() => 0),
+  ]);
+  return applyCommunity(r, { scanners, reports });
 }
 
 function askBatch(r) {
@@ -311,11 +323,13 @@ function notifyCounterfeit(r) {
 }
 
 /* ---------- result ---------- */
-function resultScreen(id) {
-  const item = history.get(id);
-  if (!item) return go("history");
+async function resultScreen(id) {
+  const item = await history.get(id);
+  if (!item) { toast("That scan isn't available on this device."); return go("history"); }
   const r = item.result;
   const d = r.details || {};
+  const photo = d.photo ? `<img src="${esc(d.photo)}" alt="${esc(d.product || "Product photo")}" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">`
+    : d.image && productArt[d.image] ? productArt[d.image] : "";
   const rows = [["Brand", d.brand], ["Product", d.product], ["Batch #", d.batch], ["Serial #", d.serial], ["Expiry", d.expiry],
     ["Region", d.region], ["Barcode", d.gtin], ["Barcode origin", d.origin]].filter(([, v]) => v && v !== "—");
   const badge = { authentic: icon.shieldCheck, counterfeit: icon.alert, unverified: icon.question }[r.status];
@@ -329,6 +343,7 @@ function resultScreen(id) {
         <h1>${esc(r.title)}</h1>
         ${r.reason ? `<p class="reason">${esc(r.reason)}</p>` : ""}
       </div>
+      ${photo ? `<div class="prod-photo">${photo}</div>` : ""}
       ${rows.length ? `<div class="spec"><div class="spec-head"><span>Product specifications</span><span>${esc(when)}</span></div>
         ${rows.map(([k, v]) => `<div class="spec-row"><span>${k}</span><span>${esc(v)}</span></div>`).join("")}</div>` : ""}
       <ul class="checks" aria-label="Checks performed">
@@ -344,27 +359,37 @@ function resultScreen(id) {
 }
 
 function reportSheet(r) {
-  sheet(`<h2>Report suspicious product</h2><p>Your report helps brands and other shoppers. Tell us where you bought it.</p>
+  const key = communityKey(r) || r.code.slice(0, 500);
+  sheet(`<h2>Report suspicious product</h2><p>Your report warns other PROOFIX users who scan the same product. Tell us where you bought it.</p>
     <form id="rf">
-      <div class="field"><label for="where">Store or seller</label><input class="input" id="where" placeholder="e.g. Online shop name, market stall"></div>
-      <div class="field"><label for="notes">What looked wrong? (optional)</label><input class="input" id="notes" placeholder="Smell, packaging, price…"></div>
-      <button class="btn">Send report</button></form>`, (bd) => {
-    bd.querySelector("#rf").addEventListener("submit", (e) => {
+      <div class="field"><label for="where">Store or seller</label><input class="input" id="where" maxlength="200" placeholder="e.g. Online shop name, market stall" required></div>
+      <div class="field"><label for="notes">What looked wrong? (optional)</label><input class="input" id="notes" maxlength="500" placeholder="Smell, packaging, price…"></div>
+      <p class="form-error" id="rerr"></p>
+      <button class="btn" id="send">Send report</button></form>`, (bd) => {
+    bd.querySelector("#rf").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const where = bd.querySelector("#where").value, notes = bd.querySelector("#notes").value;
-      reports.add({ code: r.code, status: r.status, where, notes, product: r.details.product });
-      const body = `Product: ${r.details.brand || ""} ${r.details.product || ""}\nCode: ${r.code}\nVerdict: ${r.title}\nBatch: ${r.details.batch || "-"}\nBought at: ${where}\nNotes: ${notes}`;
-      closeSheet();
-      toast("Report saved. Opening your email app to send it…");
-      location.href = `mailto:${CONFIG.reportEmail}?subject=${encodeURIComponent("PROOFIX report: " + (r.details.product || r.code))}&body=${encodeURIComponent(body)}`;
+      const where = bd.querySelector("#where").value.trim(), notes = bd.querySelector("#notes").value.trim();
+      if (!where) { bd.querySelector("#rerr").textContent = "Tell us where you bought it."; return; }
+      const btn = bd.querySelector("#send"); busy(btn, true, "Sending…");
+      try {
+        const where_ = await community.report({ code: key, status: r.status, where, notes,
+          brand: r.details.brand || "", product: r.details.product || "", batch: r.details.batch || "" });
+        closeSheet();
+        toast(where_ === "cloud" ? "Thanks. Your report is now visible to other shoppers who scan this product." : "Report saved on this device.");
+      } catch {
+        bd.querySelector("#rerr").textContent = "Couldn't send the report. Check your connection and try again.";
+        busy(btn, false, "Send report");
+      }
     });
   });
 }
 
 /* ---------- history ---------- */
-function historyScreen() {
-  const items = history.all();
-  const art = (r) => r.details?.photo ? `<img src="${esc(r.details.photo)}" alt="">` : productArt[r.details?.image] || productArt[r.status === "counterfeit" ? "lotion" : "unknown"];
+async function historyScreen() {
+  render(`${topbar()}<div class="list-head"><h2>Recent Scans</h2></div><div class="empty"><div class="spinner dark"></div>Loading your scans…</div>`, { tabs: "history" });
+  const items = await history.all();
+  if (!location.hash.startsWith("#/history")) return; // user moved on while loading
+  const art = (r) => r.details?.photo ? `<img src="${esc(r.details.photo)}" alt="" referrerpolicy="no-referrer">` : productArt[r.details?.image] || productArt[r.status === "counterfeit" ? "lotion" : "unknown"];
   const label = { authentic: "Authentic", counterfeit: "Counterfeit", unverified: "Unverified" };
   render(`
     ${topbar()}
@@ -381,9 +406,14 @@ function historyScreen() {
       : `<div class="empty">No scans yet.<br>Scan a product and it will show up here.<br><br><button class="btn small" data-go="scan" style="margin:0 auto">Start scanning</button></div>`}`,
   { tabs: "history" });
   $$("[data-open]").forEach((b) => b.addEventListener("click", () => go("result/" + b.dataset.open)));
-  $("#clear")?.addEventListener("click", () => sheet(`<h2>Clear history?</h2><p>This removes all ${items.length} scans from this device.</p>
+  $("#clear")?.addEventListener("click", () => sheet(`<h2>Clear history?</h2><p>This permanently removes all ${items.length} scans from your account${community.available() ? " on every device" : ""}.</p>
     <button class="btn danger" id="yes">Clear history</button><button class="btn outline" data-close>Cancel</button>`,
-    (bd) => bd.querySelector("#yes").addEventListener("click", () => { history.clear(); historyScreen(); toast("History cleared."); })));
+    (bd) => bd.querySelector("#yes").addEventListener("click", async () => {
+      busy(bd.querySelector("#yes"), true, "Clearing…");
+      try { await history.clear(); toast("History cleared."); }
+      catch { toast("Couldn't clear history. Check your connection and try again."); }
+      historyScreen();
+    })));
 }
 
 /* ---------- settings ---------- */
@@ -391,10 +421,13 @@ function settingsScreen() {
   const u = auth.current();
   const dark = document.documentElement.dataset.theme === "dark";
   const notify = prefs.get("notify", false);
+  const needsVerify = auth.cloud() && u && !u.verified && u.provider === "password";
   render(`
     ${topbar()}
     <h2 style="margin-bottom:16px">Settings</h2>
-    <div class="user-card"><div class="avatar">${esc((u?.name || "?")[0].toUpperCase())}</div><div><b>${esc(u?.name)}</b><div class="muted" style="font-size:12px">${esc(u?.email)}</div></div></div>
+    <div class="user-card"><div class="avatar">${esc((u?.name || "?")[0].toUpperCase())}</div><div class="grow"><b>${esc(u?.name)}</b><div class="muted" style="font-size:12px">${esc(u?.email)}</div></div>
+      <span class="pill">${auth.cloud() ? (community.available() ? "Synced" : "Offline") : "This device"}</span></div>
+    ${needsVerify ? `<div class="notice">${icon.alert}<div class="grow"><b>Verify your email</b><br>We sent a link to ${esc(u.email)}. Verifying helps you recover your account.</div><button class="link" id="resend">Resend</button></div>` : ""}
     <ul class="settings-list">
       <li><label>${icon.moon}<span class="grow">Dark Mode</span><span class="toggle"><input type="checkbox" id="dark" ${dark ? "checked" : ""}><i></i></span></label></li>
       <li><button data-s="profile">${icon.user}<span class="grow">Personal Information</span>${icon.chevron}</button></li>
@@ -407,6 +440,14 @@ function settingsScreen() {
       <li><button data-s="delete" style="color:var(--red)">${icon.trash}<span class="grow">Delete Account</span>${icon.chevron}</button></li>
     </ul>`, { tabs: "settings" });
 
+  if (needsVerify) {
+    // They may have just clicked the link in another tab: refresh quietly.
+    auth.refresh().then((s) => { if (s?.verified && location.hash === "#/settings") settingsScreen(); });
+    $("#resend").addEventListener("click", async () => {
+      try { await auth.resendVerification(); toast("Verification email sent. Check your inbox and spam folder."); }
+      catch { toast("Couldn't send it right now. Try again in a few minutes."); }
+    });
+  }
   $("#dark").addEventListener("change", (e) => { const t = e.target.checked ? "dark" : "light"; prefs.set("theme", t); applyTheme(t); });
   $("#notify").addEventListener("change", async (e) => {
     if (!e.target.checked) return prefs.set("notify", false);
@@ -418,36 +459,53 @@ function settingsScreen() {
   });
   const pages = {
     profile: () => sheet(`<h2>Personal Information</h2>
-      <form id="pf"><div class="field"><label for="pname">Name</label><input class="input" id="pname" value="${esc(u.name)}"></div>
+      <form id="pf"><div class="field"><label for="pname">Name</label><input class="input" id="pname" maxlength="60" value="${esc(u.name)}"></div>
       <div class="field"><label>Email</label><input class="input" value="${esc(u.email)}" disabled></div>
-      <button class="btn">Save</button></form>`, (bd) => bd.querySelector("#pf").addEventListener("submit", (e) => {
-        e.preventDefault(); const n = bd.querySelector("#pname").value.trim(); if (n) { auth.rename(n); settingsScreen(); toast("Saved."); }
+      <p class="form-error" id="perr"></p><button class="btn" id="psave">Save</button></form>`, (bd) => bd.querySelector("#pf").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const n = bd.querySelector("#pname").value.trim();
+        if (!n) return;
+        busy(bd.querySelector("#psave"), true, "Saving…");
+        try { await auth.rename(n); settingsScreen(); toast("Saved."); }
+        catch { bd.querySelector("#perr").textContent = "Couldn't save. Check your connection."; busy(bd.querySelector("#psave"), false, "Save"); }
       })),
     language: () => sheet(`<h2>Language</h2><p>PROOFIX is available in English. More languages are coming soon. Tell us which one you need via Help &amp; Support.</p><button class="btn" data-close>OK</button>`),
     privacy: () => sheet(`<h2>Privacy Policy</h2>
-      <p><b>What we store:</b> your name, email and scan history. Unless cloud accounts are enabled, this stays in your browser on this device.</p>
+      <p><b>Your account:</b> your name and email are stored by Google Firebase to sign you in.</p>
+      <p><b>Scan history:</b> saved to your account so it's available on all your devices, and on this device for offline use. Only you can see it.</p>
       <p><b>Camera:</b> the camera feed is processed on your device only to read barcodes. No images are uploaded.</p>
       <p><b>Lookups:</b> when a barcode isn't in the PROOFIX registry, the barcode number (only) is sent to Open Beauty Facts to identify the product.</p>
-      <p><b>Reports:</b> reports are sent only when you choose to send them, by email.</p>
+      <p><b>Community data:</b> when you scan a signed PROOFIX code, we record that your account scanned that serial number so copied codes can be detected. Reports you send (product, store and notes) are shared with other PROOFIX users to warn them; the app shows them as a number of reports. Your name and email are never attached to them.</p>
       <p><b>Your control:</b> clear your history or delete your account at any time in Settings.</p><button class="btn" data-close>Close</button>`),
     help: () => sheet(`<h2>Help &amp; Support</h2>
       <p><b>How to scan:</b> tap the camera button, allow camera access, and hold the barcode inside the frame in good light.</p>
       <p><b>Camera not working?</b> Make sure you opened PROOFIX on its https:// link and allowed camera access. You can always upload a photo or type the code.</p>
       <p><b>What the results mean</b><br>
       <span class="ok">Authentic</span>: the brand's signature or batch records confirm it.<br>
-      <span class="bad">Counterfeit</span>: forged code, invalid barcode, or a batch the brand never made.<br>
+      <span class="bad">Counterfeit</span>: forged or copied code, invalid barcode, or a batch the brand never made.<br>
       <span class="neutral">Not verified</span>: the brand doesn't publish data to PROOFIX yet, so we can't prove it either way.</p>
       <p><b>Try it:</b> open <a href="tools/test-codes.html" target="_blank" rel="noopener">test codes</a> on another screen and scan them.</p>
-      <a class="btn" href="mailto:${esc(CONFIG.reportEmail)}?subject=PROOFIX%20support">Email support</a>`),
+      ${community.available() ? `<form id="ff"><div class="field"><label for="fb">Send us feedback</label><textarea class="input textarea" id="fb" maxlength="2000" placeholder="A bug, a product we should add, a language you need…"></textarea></div>
+      <p class="form-error" id="ferr"></p><button class="btn" id="fsend">Send feedback</button></form>` : `<button class="btn" data-close>Close</button>`}`, (bd) => {
+      bd.querySelector("#ff")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = bd.querySelector("#fb").value.trim();
+        if (!text) { bd.querySelector("#ferr").textContent = "Write a message first."; return; }
+        busy(bd.querySelector("#fsend"), true, "Sending…");
+        try { await community.feedback(text); closeSheet(); toast("Thanks! We read every message."); }
+        catch { bd.querySelector("#ferr").textContent = "Couldn't send. Check your connection."; busy(bd.querySelector("#fsend"), false, "Send feedback"); }
+      });
+    }),
     about: () => sheet(`<div class="center">${logo("logo-lg", true).replace('class="logo-lg"', 'style="width:200px;margin:6px auto 14px"')}</div>
-      <p>PROOFIX helps shoppers spot counterfeit cosmetics. It checks brand-signed QR codes, brand batch records, barcode validity, counterfeit watch-lists and public product databases.</p>
-      <p class="muted">Version 1.0.0</p><button class="btn" data-close>Close</button>`),
+      <p>PROOFIX helps shoppers spot counterfeit cosmetics. It checks brand-signed QR codes, brand batch records, barcode validity, counterfeit watch-lists, public product databases and reports from other shoppers.</p>
+      <p class="muted">Version 1.1.0</p><button class="btn" data-close>Close</button>`),
     logout: async () => { await auth.logOut(); go("login"); },
     delete: () => sheet(`<h2>Delete account?</h2><p>This permanently removes your account and scan history. It can't be undone.</p>
       <button class="btn danger" id="yes">Delete my account</button><button class="btn outline" data-close>Cancel</button>`,
       (bd) => bd.querySelector("#yes").addEventListener("click", async () => {
+        busy(bd.querySelector("#yes"), true, "Deleting…");
         try { await auth.deleteAccount(); go("login"); toast("Your account was deleted."); }
-        catch (e) { toast(e.message); }
+        catch (e) { closeSheet(); toast(e.message, 5000); }
       })),
   };
   $$("[data-s]").forEach((b) => b.addEventListener("click", () => pages[b.dataset.s]()));
@@ -474,6 +532,13 @@ async function route() {
   }
 }
 
+// Signed out elsewhere (another tab, account deleted, session expired): back to login.
+onAuthChange((s) => { if (!s && !publicRoutes.includes(location.hash.replace(/^#\/?/, "").split("/")[0])) go("login"); });
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
 applyTheme();
 window.addEventListener("hashchange", route);
-splash(route);
+splash(() => ready().then(route));

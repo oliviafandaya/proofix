@@ -51,7 +51,7 @@ function mark() {
   </g>`;
 }
 
-// Product thumbnails for history cards and onboarding art.
+// Product thumbnails for history cards and results.
 export const productArt = {
   serum: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#efe7dc"/><rect x="24" y="10" width="12" height="9" rx="2" fill="#c9a14a"/><rect x="27" y="4" width="6" height="7" rx="3" fill="#f3efe7"/><rect x="19" y="18" width="22" height="34" rx="5" fill="#e9c27a" opacity=".85"/><rect x="22" y="28" width="16" height="12" rx="1.5" fill="#fff" opacity=".9"/></svg>`,
   cleanser: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#f1e9e2"/><rect x="26" y="5" width="8" height="5" fill="#ddd"/><rect x="22" y="9" width="16" height="6" rx="1" fill="#e8e8e8"/><rect x="20" y="14" width="20" height="40" rx="4" fill="#fafafa" stroke="#ddd"/><rect x="23" y="26" width="14" height="14" fill="#cfe3ef"/></svg>`,
@@ -60,36 +60,3 @@ export const productArt = {
   unknown: `<svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#d9d9d9"/><rect x="20" y="14" width="20" height="36" rx="4" fill="#bdbdbd"/><text x="30" y="38" text-anchor="middle" font-family="Inter,Arial" font-weight="800" font-size="16" fill="#fff">?</text></svg>`,
 };
 
-export const onboardingArt = [
-  // shelf of bottles
-  `<svg viewBox="0 30 400 250" preserveAspectRatio="xMidYMid meet">
-    <rect width="400" height="300" fill="var(--bg)"/>
-    <ellipse cx="200" cy="262" rx="180" ry="10" fill="#000" opacity=".08"/>
-    ${[[40,110,34,150,"#f3f1ec"],[90,140,30,120,"#e9b44c"],[132,95,34,165,"#f5f3ee"],[178,120,32,140,"#e8a93a"],[222,90,36,170,"#f4f2ed"],[270,130,30,130,"#e5a53b"],[312,108,34,152,"#f2f0ea"]]
-      .map(([x,y,w,h,c]) => `<rect x="${x+w/2-5}" y="${y-22}" width="10" height="16" fill="#d8d8d8"/><rect x="${x+w/2-9}" y="${y-8}" width="18" height="10" rx="2" fill="#c7c7c7"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${c}"/><rect x="${x+5}" y="${y+h*0.35}" width="${w-10}" height="${h*0.28}" fill="#fff" opacity=".85"/>`).join("")}
-    <rect x="150" y="205" width="62" height="54" rx="6" fill="#3f8f82"/><rect x="146" y="196" width="70" height="14" rx="4" fill="#f4f4f4"/>
-    <rect x="222" y="200" width="66" height="58" rx="6" fill="#3a8a7e"/><rect x="218" y="190" width="74" height="15" rx="4" fill="#f4f4f4"/>
-    <rect x="95" y="225" width="52" height="30" rx="8" fill="#f4f4f4" stroke="#ddd"/>
-  </svg>`,
-  // dropper serum
-  `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
-    <rect width="400" height="300" fill="#e9e5df"/>
-    <path d="M250 300 L300 120 Q330 100 360 130 L400 200 L400 300z" fill="#c8b394"/>
-    <path d="M262 300 L306 150 Q330 132 352 152 L390 230 L390 300z" fill="#b39c7a" opacity=".6"/>
-    <g transform="rotate(-28 200 170)">
-      <rect x="140" y="110" width="120" height="170" rx="26" fill="#f4f6f6" opacity=".75" stroke="#cfd6d6" stroke-width="2"/>
-      <rect x="160" y="150" width="80" height="110" rx="14" fill="#fff" opacity=".35"/>
-      <rect x="170" y="70" width="60" height="44" rx="6" fill="#c9a14a"/>
-      <rect x="182" y="10" width="36" height="66" rx="18" fill="#f3efe7"/>
-      <rect x="196" y="112" width="8" height="120" rx="4" fill="#dfe6e6"/>
-    </g>
-  </svg>`,
-  // aloe gel tube
-  `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
-    <rect width="400" height="300" fill="var(--bg)"/>
-    <path d="M240 -10 h120 l-18 250 h-84z" fill="#8fc98a" opacity=".85"/>
-    <path d="M262 -10 h40 l-6 240 h-24z" fill="#5aa857" opacity=".6"/>
-    ${Array.from({ length: 26 }, (_, i) => `<circle cx="${252 + ((i * 37) % 96)}" cy="${10 + ((i * 53) % 210)}" r="${2 + (i % 3)}" fill="#fff" opacity=".55"/>`).join("")}
-    <rect x="256" y="236" width="84" height="40" rx="6" fill="#eef3ee" stroke="#cfd8cf"/>
-  </svg>`,
-];

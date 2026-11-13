@@ -12,8 +12,13 @@ export const CONFIG = {
   // Public product database used for barcodes that are not in the registry.
   openBeautyFacts: "https://world.openbeautyfacts.org/api/v2/product/",
 
-  // Where "Report suspicious product" emails go.
-  reportEmail: "reports@proofix.app",
+  // Community signals (need Firebase). A signed code belongs to one pack, so many different
+  // accounts scanning the same serial means it was probably copied onto fake packs.
+  community: {
+    cloneWarn: 4,         // distinct accounts → "Possible copied code"
+    cloneCounterfeit: 10, // distinct accounts → "Counterfeit (copied code)"
+    reportsWarn: 3,       // user reports that turn "Not verified" into "Reported by others"
+  },
 
   // Firebase web config: enables cloud accounts, Google sign-in and password reset emails.
   // Set to null to fall back to on-device accounts. These values are public by design.

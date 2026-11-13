@@ -18,10 +18,13 @@ The Figma file is a click-through prototype, not an app. The camera button on th
 | **Scan from photo** | Upload a picture of the barcode instead. |
 | **Type the code** | For damaged barcodes or no camera. |
 | **Authenticity verdict** | See "How the check works" below. |
-| **Accounts** | Sign up, log in, show/hide password, forgot password, log out, delete account. On-device by default; add Firebase for cloud accounts and Google sign-in. |
-| **History** | Every scan is saved with its verdict. Tap one to reopen the full result. |
-| **Report a product** | Counterfeit and unverified results can be reported by email. |
-| **Settings** | Dark mode, personal info, counterfeit alerts (browser notifications), privacy policy, help, about. |
+| **Accounts** | Firebase: email/password with verification email, Google sign-in, password reset, log out, delete account. Falls back to on-device accounts if Firebase is turned off. |
+| **History** | Every scan is saved to your account (Firestore) and on the device, so it follows you across phones and still works offline. |
+| **Community reports** | Reports are stored in Firestore. Anyone scanning the same product sees how many people reported it. |
+| **Copied-code detection** | A signed code belongs to one pack. If 4+ different accounts scan the same serial it's flagged as a possible copy, at 10+ as counterfeit (thresholds in `js/config.js`). |
+| **Product photos** | Results show the product photo from Open Beauty Facts when it has one. |
+| **Offline** | A service worker keeps the app and the product registry available offline. |
+| **Settings** | Dark mode, personal info, email verification, counterfeit alerts, privacy policy, help with in-app feedback, about. |
 | **Installable** | Add to Home Screen from the browser (web app manifest). |
 
 ## How the check works
@@ -88,7 +91,11 @@ Add barcodes that fakes are known to use under `flaggedGtins`. To point the app 
 
 **Never** put a private key in the GitHub repository. The demo private key is stored separately in Google Drive (`PROOFIX — PRIVATE keys`).
 
-## Optional: cloud accounts and Google sign-in (Firebase)
+## Firebase (accounts and cloud data)
+
+The live app uses the Firebase project `proofix-9d4d1`. It needs **Authentication** (Email/Password + Google, with your site under Authorized domains) and a **Firestore database** with the rules in `firestore.rules` pasted into Firestore → Rules. Feedback from users appears in Firestore → `feedback`; reports in `reports`.
+
+### Setting up your own Firebase project
 
 Without Firebase, accounts are stored in the browser on each device. That's fine for a demo. For real users:
 
@@ -109,7 +116,9 @@ js/verify.js          authenticity engine (signature, registry, batch, checksum,
 js/scanner.js         camera and photo barcode reading
 js/store.js           accounts, history, settings, reports (localStorage / Firebase)
 js/ui.js              logo, icons, illustrations
-js/config.js          keys, registry URL, report email, Firebase config
+js/config.js          keys, registry URL, community thresholds, Firebase config
+sw.js                 offline support (service worker)
+firestore.rules       Firestore security rules
 data/registry.json    genuine products, batches and watch-list (demo data)
 tools/test-codes.html printable test barcodes and QR codes
 tools/issue.html      brand tool to issue signed QR codes
@@ -117,6 +126,6 @@ tools/issue.html      brand tool to issue signed QR codes
 
 ## Next steps for a production launch
 
-- Move the registry and reports to a backend (Firebase Firestore works well) so brands can update batches and you can collect reports.
-- Count scans per signed serial on the server. The same serial scanned in many places is a sign of cloned codes.
+- Move the product registry into Firestore with a brand dashboard, so brands can add batches without editing JSON.
+- Add a moderation view for community reports.
 - Partner with brands to print signed PROOFIX QR codes. That's what turns "Not verified" into a real authentic/counterfeit answer.

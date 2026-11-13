@@ -79,15 +79,17 @@ export const fmtExpiry = (ym) => {
   return new Date(y, m - 1, 1).toLocaleString("en", { month: "short", year: "numeric" }).toUpperCase();
 };
 
+// Returns product info, null when the database doesn't know the barcode, or { offline: true } when it can't be reached.
 async function lookupOpenBeautyFacts(gtin, fetcher) {
   try {
-    const res = await fetcher(`${CONFIG.openBeautyFacts}${gtin}.json?fields=product_name,brands,image_front_small_url,countries`);
-    if (!res.ok) return null;
+    const res = await fetcher(`${CONFIG.openBeautyFacts}${gtin}.json?fields=product_name,brands,image_front_small_url,image_front_url,countries`);
+    if (res.status === 404) return null;
+    if (!res.ok) return { offline: true };
     const j = await res.json();
     if (j.status !== 1 || !j.product) return null;
     return { product: j.product.product_name || "Unnamed product", brand: (j.product.brands || "").split(",")[0] || "Unknown brand",
-      image: j.product.image_front_small_url || null, countries: j.product.countries || "" };
-  } catch { return null; }
+      image: j.product.image_front_url || j.product.image_front_small_url || null, countries: j.product.countries || "" };
+  } catch { return { offline: true }; }
 }
 
 /**
@@ -184,6 +186,11 @@ export async function verifyCode(raw, opts = {}) {
   checks.push({ label: "Brand has not registered this product with PROOFIX", ok: null });
   if (origin.restricted) checks.push({ label: "Uses a store-internal barcode range (unusual for brands)", ok: false });
   const obf = await lookupOpenBeautyFacts(gtin, fetcher);
+  if (obf?.offline) {
+    checks.push({ label: "Couldn't reach the public product database", ok: null });
+    return { ...base, status: "unverified", kind: "barcode", title: "Not Verified", subtitle: "Check needs internet",
+      reason: "This barcode isn't in the PROOFIX registry and we couldn't look it up online. Connect to the internet and scan again for a full check." };
+  }
   if (obf) checks.push({ label: "Found in Open Beauty Facts product database", ok: true });
   else checks.push({ label: "Not found in any public product database", ok: false });
   return { ...base, status: "unverified", kind: "barcode",
@@ -192,4 +199,42 @@ export async function verifyCode(raw, opts = {}) {
       ? "We recognise this product, but its brand doesn't publish authenticity data, so we can't confirm this item is genuine. Buy from authorised sellers and check the packaging."
       : "No brand or public database knows this barcode. That is a common sign of counterfeit or unregulated products.",
     details: { ...base.details, brand: obf?.brand, product: obf?.product, photo: obf?.image } };
+}
+
+/* ---------- community signals ---------- */
+// The key other users' reports are grouped under: the unique serial for signed codes, else the barcode.
+export function communityKey(r) {
+  const d = r.details || {};
+  if (r.kind === "signed" && d.gtin && d.serial) return `${d.gtin}_${d.serial}`.replace(/[^\w-]/g, "_");
+  return d.gtin || null;
+}
+
+/**
+ * Adjust a verdict with what other PROOFIX users have seen.
+ * @param {object} r        result from verifyCode
+ * @param {{scanners?: number, reports?: number}} s  distinct accounts that scanned this signed serial; reports filed for this code
+ */
+export function applyCommunity(r, { scanners = 0, reports = 0 } = {}, t = CONFIG.community) {
+  const out = { ...r, checks: [...r.checks], community: { scanners, reports } };
+  if (r.kind === "signed" && r.status === "authentic" && scanners) {
+    if (scanners >= t.cloneCounterfeit) {
+      out.checks.push({ label: `This unique code was scanned by ${scanners} different accounts`, ok: false });
+      Object.assign(out, { status: "counterfeit", title: "Counterfeit Detected", subtitle: "Copied code",
+        reason: `Each PROOFIX code belongs to a single pack, but ${scanners} different people have scanned this one. Counterfeiters copy real codes onto fake products. Treat this item as fake.` });
+    } else if (scanners >= t.cloneWarn) {
+      out.checks.push({ label: `This unique code was scanned by ${scanners} different accounts`, ok: false });
+      Object.assign(out, { status: "unverified", title: "Possible Copied Code", subtitle: "Proceed with caution",
+        reason: `The code is genuine, but ${scanners} different people have scanned it. Usually only the shop and the buyer do. It may have been copied onto other packs: check the seller and packaging.` });
+    } else {
+      out.checks.push({ label: scanners === 1 ? "First scan of this unique code" : `Scanned by ${scanners} accounts so far (normal)`, ok: true });
+    }
+  }
+  if (reports > 0) {
+    out.checks.push({ label: `Reported as suspicious by ${reports} PROOFIX user${reports === 1 ? "" : "s"}`, ok: false });
+    if (out.status === "unverified" && reports >= t.reportsWarn) {
+      Object.assign(out, { title: "Reported by Others", subtitle: "Proceed with caution",
+        reason: `${reports} PROOFIX users reported this product as suspicious. We can't prove it's fake, but avoid buying it from this seller.` });
+    }
+  }
+  return out;
 }

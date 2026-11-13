@@ -1,0 +1,46 @@
+rules_version = '2';
+// PROOFIX Firestore security rules. Paste into Firebase console → Firestore → Rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isUser(uid) { return signedIn() && request.auth.uid == uid; }
+    function str(v, max) { return v is string && v.size() <= max; }
+
+    // Each person's scan history: only they can read or change it.
+    match /users/{uid}/scans/{scanId} {
+      allow read, delete: if isUser(uid);
+      allow create, update: if isUser(uid) && request.resource.data.id == scanId && str(request.resource.data.at, 40);
+    }
+
+    // Community reports: any signed-in user can file one (as themselves) and count them. Nobody edits or deletes.
+    match /reports/{reportId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['code', 'status', 'where', 'notes', 'brand', 'product', 'batch', 'uid', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.at == request.time
+        && str(request.resource.data.code, 500) && request.resource.data.code.size() > 0
+        && str(request.resource.data.status, 20)
+        && str(request.resource.data.where, 200) && request.resource.data.where.size() > 0
+        && str(request.resource.data.notes, 500)
+        && str(request.resource.data.brand, 200) && str(request.resource.data.product, 300) && str(request.resource.data.batch, 60);
+      allow update, delete: if false;
+    }
+
+    // Who has scanned each signed serial (one entry per account), used to spot copied codes.
+    match /serials/{serial}/scanners/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isUser(uid) && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+      allow delete: if false;
+    }
+
+    // Feedback: write-only for users; read it in the Firebase console.
+    match /feedback/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['text', 'uid', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.at == request.time
+        && str(request.resource.data.text, 2000) && request.resource.data.text.size() > 0;
+    }
+  }
+}
